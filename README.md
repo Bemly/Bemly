@@ -100,7 +100,7 @@ Screenshot:
 
   [<img height="21px" src="assets/tg.avif">](https://t.me/citron_bemly)
   [<img height="21px" src="assets/x.avif">](https://x.com/bemly_/reposts)
-  [<img height="21px" src="https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white">](https://download.deepseek.com/desktop/dsh-latest-macos-x64.dmg)
+  [<img height="21px" src="https://img.shields.io/badge/powered_by-dsh-4D6BFE?style=flat-square&logo=deepseek&logoColor=white">](https://download.deepseek.com/dsh-desk/bin/mac-x64/deepseek-harness-0.2.1-rc.4-mac-x64.dmg)
 </div>
 
 ```stl
