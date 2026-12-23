@@ -57,6 +57,7 @@ Screenshot:
 Path: `Asahi/`
  - Desktop Environment: `KDE Plasma 6.8.4`
  - Window Management:   `Fedora Asahi Remix Gravity Fork`
+ - Font: `LxgwWenkai`
  - Hotkey Management:   `KWin`
  - Status Bar:          `Plasma Panel`
  - Package management:  `DNF`
