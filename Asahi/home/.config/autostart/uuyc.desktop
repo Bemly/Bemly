@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=NetEase UU Remote
+Exec=/usr/lib/uuyc/uuyc-gui-session-start --auto-run
+TryExec=/usr/lib/uuyc/uuyc-gui-session-start
+Terminal=false
+X-NRD-Autostart=true
+Hidden=false

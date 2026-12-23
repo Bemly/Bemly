@@ -25,7 +25,7 @@ Gravity Linux 44 (KDE Plasma Desktop Edition) on an Apple Mac mini (M4, 2024) �
 - `uuyc-x64-patches.md` — 三个 uuyc 二进制补丁的说明
 - `etc/NetworkManager/conf.d/99-connectivity-check.conf` — NetworkManager 联网自检配置（对应 `/etc/NetworkManager/conf.d/99-connectivity-check.conf`）
 - `etc/hostname` — 静态主机名（对应 `/etc/hostname`）
-- `home/.config/kwinrc` — KDE 窗口标题栏按钮配置（对应 `~/.config/kwinrc`）
+- `home/.config/` — 桌面 `.config` 的脱敏镜像（KDE、GTK、fcitx5、autostart、plasma-workspace/env 等，已剔除浏览器/代理/密钥/运行时数据并按路径存放）
 
 ## 手段
 
@@ -110,6 +110,24 @@ sudo python3 /usr/lib/uuyc/start-after-install
 - 现象：系统开始时主机名是 `gravity`，但 `/etc/hostname` 不存在，`HostnameSource: transient`。
 - 原因：NetworkManager 通过反查 IP 地址把临时主机名改成了 `<LAN-IP>`：`policy: set-hostname: set hostname to '<LAN-IP>' (from address lookup)`。`/etc/os-release` 里的 `DEFAULT_HOSTNAME="gravity"` 只是系统默认值，不是已生效的静态主机名。
 - 修复：`sudo hostnamectl set-hostname gravity`。之后 `StaticHostname: gravity`、`HostnameSource: static`，`hostname` 返回 `gravity`；有静态主机名后 NetworkManager 不会再覆盖它。配置文件：`etc/hostname`。
+
+### 4. KDE Wayland 下 fcitx5 / WowType 中文输入法「调不出来」
+
+- 现象：只启动 fcitx5 时输入候选框出不来的根因不是 fcitx5 本身，而是 KWin 在 Wayland 下没把输入交给它——必须让 KWin 在 `~/.config/kwinrc` 里把输入法指向 launcher，才会建立 `zwp_input_method` 连接。
+- 修复（`/VirtualKeyboard` 的 `available=true`，Wayland 组里有 2 个 InputContext，`fcitx5-wayland-launcher --reopen` 已被拉起）：
+  - `~/.config/kwinrc`：
+    ```ini
+    [Wayland]
+    InputMethod=/usr/share/applications/fcitx5-wayland-launcher.desktop
+    VirtualKeyboardEnabled=true
+    ```
+  - `~/.config/plasma-workspace/env/fcitx5-im.sh`：`XMODIFIERS=@im=fcitx`、`GTK_IM_MODULE=fcitx`、`QT_IM_MODULE=fcitx`
+  - 装 `fcitx5-qt5`（Qt5 前端模块），`~/.config/fcitx5/config` 加 `[Behavior] ShareInputState=All`
+  - 切到 WowType：`fcitx5-remote -s wowtype`
+- 相关配置见 `home/.config/kwinrc`、`home/.config/plasma-workspace/env/fcitx5-im.sh`、`home/.config/fcitx5/`。
+- 快捷键：左 Shift = WowType 中英切换（`AltTriggerKeys=` 空，把单按 Shift 让给 WowType）；Ctrl+空格 = 切换输入法（WowType ↔ 英文键盘）；右 Alt =  WowType 语音输入（按住说话）；`-` / `=` 候选翻页，空格/数字上屏。
+- 关于「你正在使用 KDE，但是 FEX 5 的配置工具未被找到」：缺的是 `kcm-fcitx5`（KDE 系统设置的 Fcitx 5 配置模块）。Gravity 的 `qt6-qtbase 6.11.3` 与 Fedora 官方源 `fcitx5-qt6` 依赖的 `6.11.2`/`6.10.2` 冲突，dnf 装不上；不影响打字，WowType 用它自己的「WowType 设置」应用管理即可（`wowtype-config --self-test` 全部通过）。
+- 若候选框仍未出现，注销重登让 `plasma-workspace` 环境变量彻底生效。
 
 ## 已知问题
 
