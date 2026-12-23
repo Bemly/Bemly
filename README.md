@@ -56,14 +56,12 @@ Screenshot:
 ----------------------
 Path: `Asahi/`
  - Desktop Environment: `KDE Plasma 6.8.4`
- - Window Management:   `KWin (Wayland)`
+ - Window Management:   `Fedora Asahi Remix Gravity Fork`
  - Hotkey Management:   `KWin`
  - Status Bar:          `Plasma Panel`
- - Font:                `Noto Sans (10pt)`
  - Package management:  `DNF`
  - Shell:               `Bash 5.3.9`
- - Terminal:            `sshd 10.2p1`
- - Boot:                `GRUB 2.12`
+ - Boot:                `GRUB 2.12 & iBoot`
 Equipment reference: `APPLE Mac mini (M4, 2024) / Apple M4 (4+6) @ 4.46 GHz / 16GB / 115.39 GiB (Micro PC)`\
 Screenshot: 
 
