@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=DSH NEXT
+GenericName=DeepSeek Harness Desktop (Community Next)
+Comment=Community DSH NEXT desktop - DeepSeek Harness v0.3.0-rc.3
+Exec=/home/<user>/Applications/DSH-Next/launch.sh
+Icon=/home/<user>/Applications/DSH-Next/resources/app.asar.unpacked/build/app-icon.png
+Terminal=false
+Categories=Development;
+StartupWMClass=DSH NEXT
+StartupNotify=true

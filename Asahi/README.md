@@ -26,6 +26,7 @@ Gravity Linux 44 (KDE Plasma Desktop Edition) on an Apple Mac mini (M4, 2024) �
 - `etc/NetworkManager/conf.d/99-connectivity-check.conf` — NetworkManager 联网自检配置（对应 `/etc/NetworkManager/conf.d/99-connectivity-check.conf`）
 - `etc/hostname` — 静态主机名（对应 `/etc/hostname`）
 - `home/.config/` — 桌面 `.config` 的脱敏镜像（KDE、GTK、fcitx5、autostart、plasma-workspace/env 等，已剔除浏览器/代理/密钥/运行时数据并按路径存放）
+- `home/.local/share/applications/dsh-next.desktop` — DSH NEXT 桌面启动项（对应 `~/.local/share/applications/dsh-next.desktop`）
 
 ## 手段
 
@@ -135,6 +136,38 @@ sudo python3 /usr/lib/uuyc/start-after-install
   kwriteconfig6 --notify --file kwinrc --group Wayland --key InputMethod ""
   kwriteconfig6 --notify --file kwinrc --group Wayland --key InputMethod /usr/share/applications/fcitx5-wayland-launcher.desktop
   ```
+
+### 5. Electron 桌面应用（DSH NEXT）里 `sudo` 报 `no new privileges`，以及数据目录切换弹窗
+
+- 现象：在 DSH NEXT 的工具里执行 `sudo` 直接失败：
+  ```text
+  sudo: 已设置“no new privileges”标志，它阻止 sudo 以 root 身份运行。
+  ```
+  输入正确密码也不行；同时应用偶尔提示数据目录与上次不同。
+- 根因：`PR_SET_NO_NEW_PRIVS`（`/proc/<pid>/status` 的 `NoNewPrivs: 1`）是 Linux 内核的单向锁，一旦设置就无法在运行中的进程里清除。Electron/Chromium 在 Linux 上为沙箱初始化会设置它，并且**所有子进程继承**；DSH 主进程和工具子进程都是从 Electron 主进程派生出来的，因此内核会忽略 `sudo` 的 setuid 位。DSH 的重启 helper 同样带这个标志，所以应用内 HMR 重启后也会继承。这与密码、sudo 配置或容器无关。
+- 为什么不直接去掉：Chromium 的 zygote/renderer/GPU 子进程仍需要这把锁来启用 seccomp-bpf 并防止沙箱进程借 setuid 提权；`--no-sandbox` 下桌面主进程其实不需要它，但重启链会带进来。
+- 修复：改启动包装脚本 `~/Applications/DSH-Next/launch.sh`（`.desktop` 仍指向它），做两件事：
+  1. 显式固定数据目录环境变量（`DSH_DESKTOP_NEXT_HOME` / `DSH_HOME` 指向自己的数据目录），避免从没有该变量的终端/Electron 进程启动时回落到默认的 `~/.dsh`，与上次启动记录不一致而弹出「数据目录与上次不同」。
+  2. 若自身继承了 `NoNewPrivs=1`，通过 `systemd-run --user --pipe --wait` 重新以干净环境启动自己（用户级 systemd 拉起的进程 `NoNewPrivs=0`），再 exec Electron 主程序。
+  ```sh
+  #!/bin/sh
+  export DSH_DESKTOP_NEXT_HOME="${DSH_DESKTOP_NEXT_HOME:-<你的 DSH NEXT 数据目录>}"
+  export DSH_HOME="$DSH_DESKTOP_NEXT_HOME"
+
+  if [ -z "$DSH_CLEAN_LAUNCHED" ] && grep -q '^NoNewPrivs:[[:space:]]*1$' /proc/self/status 2>/dev/null; then
+      export DSH_CLEAN_LAUNCHED=1
+      exec systemd-run --user --pipe --wait \
+          --setenv=DSH_CLEAN_LAUNCHED=1 \
+          --setenv=DSH_DESKTOP_NEXT_HOME="$DSH_DESKTOP_NEXT_HOME" \
+          --setenv=DSH_HOME="$DSH_HOME" \
+          -- /bin/sh "$0" "$@"
+  fi
+
+  exec <DSH NEXT 安装目录>/dsh-desktop-next --no-sandbox "$@"
+  ```
+  完全退出并重新打开应用后生效。核对方法：看主进程与 Host 进程的 `/proc/<pid>/status` 中 `NoNewPrivs` 是否为 `0`；Chromium 的 zygote/renderer/GPU 子进程仍为 `1` 属正常。`sudo` 恢复可用；数据目录记录位于 `~/.config/DSH NEXT/home/desktop-next-last-home.json`，保持一致就不会再弹切换提示。
+- 临时绕过（不想改启动项时）：用 `systemd-run --user --pipe --wait sudo -S -p '' <命令>` 从无该标志的用户服务里提权，不必重启桌面。
+- 另一个小坑：`sudo` 在带 `NoNewPrivs=1` 的 shell 里失败时，容易误以为是密码错或容器限制，先看 `grep NoNewPrivs /proc/self/status` 再排查。
 
 ## 已知问题
 
