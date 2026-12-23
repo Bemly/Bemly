@@ -1,7 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Fcitx 5 Wayland Launcher
-Exec=/usr/libexec/fcitx5-wayland-launcher --reopen
-NoDisplay=true
-OnlyShowIn=KDE
-X-GNOME-Autostart-enabled=true

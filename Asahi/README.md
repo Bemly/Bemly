@@ -113,8 +113,10 @@ sudo python3 /usr/lib/uuyc/start-after-install
 
 ### 4. KDE Wayland 下 fcitx5 / WowType 中文输入法「调不出来」
 
-- 现象：只启动 fcitx5 时输入候选框出不来的根因不是 fcitx5 本身，而是 KWin 在 Wayland 下没把输入交给它——必须让 KWin 在 `~/.config/kwinrc` 里把输入法指向 launcher，才会建立 `zwp_input_method` 连接。
-- 修复（`/VirtualKeyboard` 的 `available=true`，Wayland 组里有 2 个 InputContext，`fcitx5-wayland-launcher --reopen` 已被拉起）：
+- 现象：候选框出不来、输入法没反应。分两层原因：
+  1. 只启动 fcitx5 不够：KWin 在 Wayland 下必须在 `~/.config/kwinrc` 里把输入法指向 launcher，才会建立 `zwp_input_method` 连接。
+  2. **不要**再放 `~/.config/autostart/fcitx5-wayland-launcher.desktop`：它和 KWin 自己按 `kwinrc` 拉起的 launcher 冲突，会让 Wayland 输入上下文掉到 0、输入法失效。保持由 KWin 单一路径拉起即可。
+- 修复（`/VirtualKeyboard` 的 `available=true`，`Group [wayland:] has 2 InputContext(s)`，`state=2 im=wowtype`，`voice-input.service` 正常）：
   - `~/.config/kwinrc`：
     ```ini
     [Wayland]
@@ -128,6 +130,11 @@ sudo python3 /usr/lib/uuyc/start-after-install
 - 快捷键：左 Shift = WowType 中英切换（`AltTriggerKeys=` 空，把单按 Shift 让给 WowType）；Ctrl+空格 = 切换输入法（WowType ↔ 英文键盘）；右 Alt =  WowType 语音输入（按住说话）；`-` / `=` 候选翻页，空格/数字上屏。
 - 关于「你正在使用 KDE，但是 FEX 5 的配置工具未被找到」：缺的是 `kcm-fcitx5`（KDE 系统设置的 Fcitx 5 配置模块）。Gravity 的 `qt6-qtbase 6.11.3` 与 Fedora 官方源 `fcitx5-qt6` 依赖的 `6.11.2`/`6.10.2` 冲突，dnf 装不上；不影响打字，WowType 用它自己的「WowType 设置」应用管理即可（`wowtype-config --self-test` 全部通过）。
 - 若候选框仍未出现，注销重登让 `plasma-workspace` 环境变量彻底生效。
+- 以后输入法再掉时，用 `kwriteconfig6` 清空再写回 `InputMethod` 触发 KWin 重新拉起 launcher：
+  ```sh
+  kwriteconfig6 --notify --file kwinrc --group Wayland --key InputMethod ""
+  kwriteconfig6 --notify --file kwinrc --group Wayland --key InputMethod /usr/share/applications/fcitx5-wayland-launcher.desktop
+  ```
 
 ## 已知问题
 
