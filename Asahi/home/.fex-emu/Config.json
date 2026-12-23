@@ -1,0 +1,5 @@
+{
+  "Config": {
+    "Rootfs": "/opt/uuyc/fex-rootfs"
+  }
+}

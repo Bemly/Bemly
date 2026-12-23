@@ -1,0 +1,89 @@
+#!/bin/sh
+set -eu
+
+case "$#:${1:-}" in
+    0:) launch_arguments= ;;
+    1:--auto-run) launch_arguments=--auto-run ;;
+    1:source=setup) launch_arguments=source=setup ;;
+    1:uuremote://*) launch_arguments=$1 ;;
+    *) exit 2 ;;
+esac
+
+uid=$(id -u)
+session_properties() {
+    loginctl show-session "$1" --property=User --property=Class --property=Remote --property=Seat --property=Type --property=State --no-pager 2>/dev/null
+}
+
+session_is_graphical_user() {
+    properties=$(session_properties "$1") || return 1
+    user=$(printf '%s\n' "$properties" | sed -n 's/^User=//p')
+    class=$(printf '%s\n' "$properties" | sed -n 's/^Class=//p')
+    remote=$(printf '%s\n' "$properties" | sed -n 's/^Remote=//p')
+    seat=$(printf '%s\n' "$properties" | sed -n 's/^Seat=//p')
+    type=$(printf '%s\n' "$properties" | sed -n 's/^Type=//p')
+    state=$(printf '%s\n' "$properties" | sed -n 's/^State=//p')
+    [ "$user" = "$uid" ] && [ "$class" = user ] && [ "$remote" = no ] && [ "$seat" = seat0 ] &&
+        { [ "$type" = x11 ] || [ "$type" = wayland ]; } && [ "$state" != closing ]
+}
+
+copy_session_environment=0
+graphical_session=
+if [ -n "${XDG_SESSION_ID:-}" ] && session_is_graphical_user "$XDG_SESSION_ID"; then
+    graphical_session=$XDG_SESSION_ID
+    copy_session_environment=1
+else
+    for session in $(loginctl list-sessions --no-legend --no-pager 2>/dev/null | awk '{print $1}'); do
+        if session_is_graphical_user "$session"; then
+            graphical_session=$session
+            break
+        fi
+    done
+fi
+[ -n "$graphical_session" ] || exit 3
+
+session_type=
+session_type=$(printf '%s\n' "$(session_properties "$graphical_session")" | sed -n 's/^Type=//p')
+
+set -- --user --quiet --collect --slice=uuyc-gui.slice '--description=uuyc GUI'
+systemd_major=$(systemctl --version 2>/dev/null | awk 'NR == 1 {print $2}')
+case "$systemd_major" in
+    ''|*[!0-9]*) systemd_major=0 ;;
+esac
+if [ "$systemd_major" -ge 240 ]; then
+    set -- "$@" --property=Restart=on-failure --property=RestartSec=2s --property=StartLimitIntervalSec=60 --property=StartLimitBurst=3
+else
+    set -- "$@" --property=Restart=no
+fi
+if systemctl --user is-active --quiet graphical-session.target >/dev/null 2>&1; then
+    set -- "$@" --property=PartOf=graphical-session.target --property=After=graphical-session.target
+fi
+set -- "$@" \
+    --setenv=PIPEWIRE_MODULE_DIR=/opt/uuyc/lib/pipewire-0.3 \
+    --setenv=PIPEWIRE_CONFIG_PREFIX=/opt/uuyc/share/pipewire \
+    --setenv=SPA_PLUGIN_DIR=/opt/uuyc/lib/spa-0.2 \
+    --setenv=QT_PLUGIN_PATH=/opt/uuyc/plugins \
+    --setenv=QT_QPA_PLATFORMTHEME=xdgdesktopportal \
+    --setenv=QT_QPA_PLATFORM=xcb \
+    --setenv=QT_WAYLAND_RECONNECT=1 \
+    --setenv=FEX_ROOTFS=/opt/uuyc/fex-rootfs
+if { [ -z "${QT_IM_MODULE:-}" ] || [ "$QT_IM_MODULE" = xim ]; } \
+   && pgrep -u "$uid" -x ibus-daemon >/dev/null 2>&1; then
+    set -- "$@" --setenv=QT_IM_MODULE=ibus
+fi
+if [ "$copy_session_environment" -eq 1 ]; then
+    for variable in \
+        XDG_SESSION_ID XDG_SESSION_TYPE XDG_SEAT XDG_RUNTIME_DIR DISPLAY XAUTHORITY WAYLAND_DISPLAY DBUS_SESSION_BUS_ADDRESS \
+        XDG_CURRENT_DESKTOP XDG_SESSION_DESKTOP DESKTOP_SESSION GDMSESSION \
+        XDG_CONFIG_HOME XDG_DATA_HOME XDG_CACHE_HOME LANG LC_ALL LC_MESSAGES TEST_SERVER_IP PULSE_COOKIE; do
+        if printenv "$variable" >/dev/null 2>&1; then
+            value=$(printenv "$variable")
+            set -- "$@" "--setenv=$variable=$value"
+        fi
+    done
+fi
+
+set -- "$@" -- /usr/bin/env -u LD_LIBRARY_PATH
+if [ "$session_type" = x11 ]; then set -- "$@" -u WAYLAND_DISPLAY; fi
+set -- "$@" /opt/uuyc/bin/uuyc
+if [ -n "$launch_arguments" ]; then set -- "$@" "$launch_arguments"; fi
+exec systemd-run "$@"

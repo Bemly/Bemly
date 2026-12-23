@@ -19,8 +19,9 @@ Gravity Linux 44 (KDE Plasma Desktop Edition) on an Apple Mac mini (M4, 2024) �
 
 ## 文件
 
-- `fex-x64.conf` — FEX x86_64 软件适配配置文件（只给 UU 用的环境变量）
-- `uuyc-gui-session-start.patch` — `/usr/lib/uuyc/uuyc-gui-session-start` 的补丁（这些变量只在这里通过 systemd-run --setenv 注入）
+- `home/.fex-emu/Config.json` — FEX 用户级配置文件（对应 `~/.fex-emu/Config.json`，`Rootfs` → `/opt/uuyc/fex-rootfs`）
+- `usr/lib/binfmt.d/FEX-x86_64.conf`、`usr/lib/binfmt.d/FEX-x86.conf` — FEX 的 binfmt_misc 注册配置（对应 `/usr/lib/binfmt.d/`）
+- `usr/lib/uuyc/uuyc-gui-session-start`、`usr/lib/uuyc/uuyc-gui-session-start.patch` — 打补丁后的启动脚本及补丁（对应 `/usr/lib/uuyc/uuyc-gui-session-start`）
 - `uuyc-x64-patches.md` — 三个 uuyc 二进制补丁的说明
 - `etc/NetworkManager/conf.d/99-connectivity-check.conf` — NetworkManager 联网自检配置（对应 `/etc/NetworkManager/conf.d/99-connectivity-check.conf`）
 - `etc/hostname` — 静态主机名（对应 `/etc/hostname`）
@@ -32,7 +33,7 @@ Gravity Linux 44 (KDE Plasma Desktop Edition) on an Apple Mac mini (M4, 2024) �
 
 ### 1. FEX
 
-Gravity 自带 FEX（`fex-emu 2604-1.fc44.aarch64`、`fex-emu-thunks`、`fex-emu-rootfs-fedora-44`、`fex-guestos-mesa`）。x86_64 ELF 由 `/usr/lib/binfmt.d/FEX-x86_64.conf` → `/usr/bin/FEX` 的 binfmt_misc 处理器自动启动 FEX。默认 rootfs 是 `/usr/share/fex-emu/RootFS/default.erofs`。
+Gravity 自带 FEX（`fex-emu 2604-1.fc44.aarch64`、`fex-emu-thunks`、`fex-emu-rootfs-fedora-44`、`fex-guestos-mesa`）。x86_64 ELF 由 `/usr/lib/binfmt.d/FEX-x86_64.conf` → `/usr/bin/FEX` 的 binfmt_misc 处理器自动启动 FEX。默认 rootfs 是 `/usr/share/fex-emu/RootFS/default.erofs`。FEX 的原生用户级配置路径是 `~/.fex-emu/Config.json`（仓库里按该路径放了 `home/.fex-emu/Config.json`，`Rootfs` 指向 `/opt/uuyc/fex-rootfs`）；本次最终方案不启用这个全局文件，只给 UU 传 `FEX_ROOTFS`（见下）。
 
 ### 2. 独立的 x86_64 rootfs（不碰宿主机包）
 
@@ -50,7 +51,7 @@ rootfs 的选择不写全局配置：不用 `~/.fex-emu/Config.json`，也不用
 
 ### 3. GUI 启动环境：uuyc-gui-session-start
 
-打上 `uuyc-gui-session-start.patch`，它在原来的 systemd-run 参数里加三行：
+打上 `usr/lib/uuyc/uuyc-gui-session-start.patch`，它在原来的 systemd-run 参数里加三行：
 
 - `QT_QPA_PLATFORM=xcb`：Qt 走 XWayland（FEX 的 Wayland 路径不可用）
 - `QT_WAYLAND_RECONNECT=1`
