@@ -52,6 +52,21 @@ Path: `SurpentOS/`
 Equipment reference: `ASUS TUF Gaming F15 天选3 I7 Nvidia® GeForce RTX™ 3060 FX507ZM (Laptop)`\
 Screenshot: 
 
+ Asahi Linux config
+----------------------
+Path: `Asahi/`
+ - Desktop Environment: `KDE Plasma 6.8.4`
+ - Window Management:   `KWin (Wayland)`
+ - Hotkey Management:   `KWin`
+ - Status Bar:          `Plasma Panel`
+ - Font:                `Noto Sans (10pt)`
+ - Package management:  `DNF`
+ - Shell:               `Bash 5.3.9`
+ - Terminal:            `sshd 10.2p1`
+ - Boot:                `GRUB 2.12`
+Equipment reference: `APPLE Mac mini (M4, 2024) / Apple M4 (4+6) @ 4.46 GHz / 16GB / 115.39 GiB (Micro PC)`\
+Screenshot: 
+
  MacOS config
 ----------------------
 Path: `Macos/`

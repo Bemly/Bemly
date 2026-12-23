@@ -1,0 +1,14 @@
+--- a/usr/lib/uuyc/uuyc-gui-session-start
++++ b/usr/lib/uuyc/uuyc-gui-session-start
+@@ -62,7 +62,10 @@
+     --setenv=PIPEWIRE_CONFIG_PREFIX=/opt/uuyc/share/pipewire \
+     --setenv=SPA_PLUGIN_DIR=/opt/uuyc/lib/spa-0.2 \
+     --setenv=QT_PLUGIN_PATH=/opt/uuyc/plugins \
+-    --setenv=QT_QPA_PLATFORMTHEME=xdgdesktopportal
++    --setenv=QT_QPA_PLATFORMTHEME=xdgdesktopportal \
++    --setenv=QT_QPA_PLATFORM=xcb \
++    --setenv=QT_WAYLAND_RECONNECT=1 \
++    --setenv=FEX_ROOTFS=/opt/uuyc/fex-rootfs
+ if { [ -z "${QT_IM_MODULE:-}" ] || [ "$QT_IM_MODULE" = xim ]; } \
+    && pgrep -u "$uid" -x ibus-daemon >/dev/null 2>&1; then
+     set -- "$@" --setenv=QT_IM_MODULE=ibus
