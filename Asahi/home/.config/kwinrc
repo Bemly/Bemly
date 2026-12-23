@@ -1,0 +1,8 @@
+# ~/.config/kwinrc — excerpt: KDE Window Decorations → Titlebar Buttons
+# Current values. Button letters: X = Close, I = Minimize, A = Maximize, M = Window Menu, S = Shade.
+# For a macOS-like layout set ButtonsOnLeft=XIA and leave ButtonsOnRight empty.
+[org.kde.kdecoration2]
+ButtonsOnLeft=XIA
+ButtonsOnRight=SM
+library=org.kde.kwin.aurorae.v2
+theme=__aurorae__svg__Skeuo-Silver

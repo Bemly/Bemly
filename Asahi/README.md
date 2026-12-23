@@ -22,6 +22,9 @@ Gravity Linux 44 (KDE Plasma Desktop Edition) on an Apple Mac mini (M4, 2024) �
 - `fex-x64.conf` — FEX x86_64 软件适配配置文件（只给 UU 用的环境变量）
 - `uuyc-gui-session-start.patch` — `/usr/lib/uuyc/uuyc-gui-session-start` 的补丁（这些变量只在这里通过 systemd-run --setenv 注入）
 - `uuyc-x64-patches.md` — 三个 uuyc 二进制补丁的说明
+- `etc/NetworkManager/conf.d/99-connectivity-check.conf` — NetworkManager 联网自检配置（对应 `/etc/NetworkManager/conf.d/99-connectivity-check.conf`）
+- `etc/hostname` — 静态主机名（对应 `/etc/hostname`）
+- `home/.config/kwinrc` — KDE 窗口标题栏按钮配置（对应 `~/.config/kwinrc`）
 
 ## 手段
 
@@ -84,6 +87,28 @@ sudo python3 /usr/lib/uuyc/start-after-install
 ```
 
 验证隔离：`rpm -qa | grep -E 'x86_64|i686|i386'` 无输出；`systemctl --user show-environment | grep FEX_` 无输出；`~/.fex-emu/Config.json` 不存在。
+
+## 踩坑记录
+
+### 1. NetworkManager 联网自检误报「受限」，Discover 显示 Offline
+
+- 现象：`nmcli general status` → 状态「已连接（仅站点）」，CONNECTIVITY「受限」（Connectivity=3）；Discover 弹 “Discover is Offline”。
+- 机制：Discover 启动时要求 `QNetworkInformation.reachability == Online`；Linux 上这个值取自 NetworkManager state。`CONNECTED_SITE` 被映射为 Site 而不是 Online，所以被判为离线。
+- 根因：Fedora 默认的联网检测会请求 `http://fedoraproject.org/static/hotspot.txt`，而且探测请求绑定 `wld0`，不走 Mihomo 的 TUN。开 Mihomo 后该域名解析到 fake-IP（198.18.x.x），探测走 wld0 只能超时。开 TUN 前是 CONNECTED_GLOBAL，开 TUN 后变成 CONNECTED_SITE；普通 curl 走 TUN 是 200 OK，所以不是代理的问题。
+- 修复：新增 `/etc/NetworkManager/conf.d/99-connectivity-check.conf`，把检测地址换成 `http://www.msftconnecttest.com/connecttest.txt`（期望响应 `Microsoft Connect Test`），并重载 NetworkManager。之后 `nmcli general status` 为已连接/完全，Connectivity 4（full），日志 CONNECTED_GLOBAL。Mihomo 和 TUN 的配置没有改动。配置文件：`etc/NetworkManager/conf.d/99-connectivity-check.conf`。
+
+### 2. KDE Plasma 6.8.4 的窗口标题栏按钮（原生设置）
+
+- 设置位置：系统设置 → 外观与风格 → 窗口装饰 → 标题栏按钮（Window Decorations → Titlebar Buttons）。
+- 可以把按钮从右侧拖到左侧、调整前后顺序或拖出去移除。类似 macOS 的布局：左侧从左到右为 关闭 → 最小化 → 最大化，右侧不放按钮；默认在左侧的「窗口菜单」按钮（窗口图标）也可拖走或移除。
+- 注意：KDE 标题栏按钮里没有独立的「全屏」按钮，最接近的是最大化；只对 KWin 绘制的标题栏生效，部分 GTK/GNOME 自绘标题栏的应用可能不跟随；它只改按钮位置和顺序，不会变成红黄绿圆灯，可另装 macOS 风格的窗口装饰主题。
+- 对应配置：`~/.config/kwinrc` 的 `[org.kde.kdecoration2]` 段（`ButtonsOnLeft` / `ButtonsOnRight`），见 `home/.config/kwinrc`。当前值：`ButtonsOnLeft=XIA`、`ButtonsOnRight=SM`。
+
+### 3. 临时主机名被 NetworkManager 反查地址改成 LAN IP
+
+- 现象：系统开始时主机名是 `gravity`，但 `/etc/hostname` 不存在，`HostnameSource: transient`。
+- 原因：NetworkManager 通过反查 IP 地址把临时主机名改成了 `<LAN-IP>`：`policy: set-hostname: set hostname to '<LAN-IP>' (from address lookup)`。`/etc/os-release` 里的 `DEFAULT_HOSTNAME="gravity"` 只是系统默认值，不是已生效的静态主机名。
+- 修复：`sudo hostnamectl set-hostname gravity`。之后 `StaticHostname: gravity`、`HostnameSource: static`，`hostname` 返回 `gravity`；有静态主机名后 NetworkManager 不会再覆盖它。配置文件：`etc/hostname`。
 
 ## 已知问题
 
