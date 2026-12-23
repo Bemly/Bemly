@@ -134,6 +134,10 @@ ForegroundVisited=155,89,182
 
 [General]
 ColorSchemeHash=27363f5706202c1c8261fbda7381ddaab8ad48f3
+font=LXGW WenKai,10,400,50,0
+menuFont=LXGW WenKai,10,400,50,0
+toolBarFont=LXGW WenKai,10,400,50,0
+windowTitleFont=LXGW WenKai,11,400,50,0
 
 [KDE]
 LookAndFeelPackage=org.fedoraproject.fedoradark.desktop

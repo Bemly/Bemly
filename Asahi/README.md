@@ -25,6 +25,7 @@ Gravity Linux 44 (KDE Plasma Desktop Edition) on an Apple Mac mini (M4, 2024) �
 - `uuyc-x64-patches.md` — 三个 uuyc 二进制补丁的说明
 - `etc/NetworkManager/conf.d/99-connectivity-check.conf` — NetworkManager 联网自检配置（对应 `/etc/NetworkManager/conf.d/99-connectivity-check.conf`）
 - `etc/hostname` — 静态主机名（对应 `/etc/hostname`）
+- `etc/fonts/conf.d/65-lxgw-wenkai.conf` — 中文默认字体 fontconfig 配置：霞鹜文楷优先、苹方简兜底（对应 `/etc/fonts/conf.d/65-lxgw-wenkai.conf`，见「字体」一节）
 - `home/.config/` — 桌面 `.config` 的脱敏镜像（KDE、GTK、fcitx5、autostart、plasma-workspace/env 等，已剔除浏览器/代理/密钥/运行时数据并按路径存放）
 - `home/.local/share/applications/dsh-next.desktop` — DSH NEXT 桌面启动项（对应 `~/.local/share/applications/dsh-next.desktop`）
 
@@ -89,6 +90,69 @@ sudo python3 /usr/lib/uuyc/start-after-install
 ```
 
 验证隔离：`rpm -qa | grep -E 'x86_64|i686|i386'` 无输出；`systemctl --user show-environment | grep FEX_` 无输出；`~/.fex-emu/Config.json` 不存在。
+
+## 字体
+
+把中文默认字体换成霞鹜文楷，苹方简做兜底，等宽用霞鹜文楷等宽。全部装在 `/usr/share/fonts/` 下由 fontconfig 统一管理，不装成 dnf 包。
+
+### 最终状态
+
+| 项 | 内容 |
+|---|---|
+| 中文默认 | 霞鹜文楷 LXGW WenKai v1.530（Light / Regular / Medium） |
+| 中文兜底 | 苹方-简 PingFang SC（Ultralight → Semibold 六档字重） |
+| 最后兜底 | Noto Sans CJK SC |
+| 等宽 | 霞鹜文楷等宽 LXGW WenKai Mono |
+| 字体目录 | `/usr/share/fonts/lxgw-wenkai/`、`/usr/share/fonts/pingfang/` |
+| 配置 | `/etc/fonts/conf.d/65-lxgw-wenkai.conf` + `~/.config/kdeglobals` |
+
+### 1. 安装字体文件
+
+```sh
+sudo mkdir -p /usr/share/fonts/lxgw-wenkai /usr/share/fonts/pingfang
+sudo install -m 644 LXGWWenKai-{Light,Regular,Medium}.ttf \
+                  LXGWWenKaiMono-{Light,Regular,Medium}.ttf /usr/share/fonts/lxgw-wenkai/
+sudo install -m 644 OFL.txt /usr/share/fonts/lxgw-wenkai/
+sudo install -m 644 PingFangSC-{Ultralight,Thin,Light,Regular,Medium,Semibold}.otf /usr/share/fonts/pingfang/
+sudo fc-cache -f
+```
+
+霞鹜文楷是 SIL OFL 1.1（`OFL.txt` 随字体一起放）；苹方是 Apple 的 macOS 系统字体，仅供本机自用，不要随系统镜像或发行版分发。
+
+### 2. fontconfig：全局中文优先与兜底
+
+`etc/fonts/conf.d/65-lxgw-wenkai.conf`（对应 `/etc/fonts/conf.d/65-lxgw-wenkai.conf`，`fc-conflist` 里显示为 `65-lxgw-wenkai.conf: Default Chinese font ...`）做两件事：
+
+- 把 `sans-serif` / `serif` / `monospace` 三个通用族的 `prefer` 列表改成 `LXGW WenKai`（等宽为 `LXGW WenKai Mono`）→ `PingFang SC` → `Noto * CJK SC`；
+- 用一条 `lang contains zh` 的 `match` 给显式指定了拉丁族的应用追加中文兜底，避免应用只要 `Noto Sans` 时中文掉到默认字体。
+
+编号 `65` 是刻意的：落在 fontconfig 默认的 `60-latin.conf` / `65-nonlatin.conf` 之后、`69-language-selector-*.conf` 之前，能覆盖发行版默认的中文排序，又不会被后面的语言选择器重置。改完 `fc-cache -f` 生效，不必重启。
+
+验证：
+
+```sh
+fc-match sans-serif              # 期望 LXGWWenKai-Regular.ttf: "霞鹜文楷" "Regular"
+fc-match serif                   # 同上
+fc-match monospace               # 期望 LXGWWenKaiMono-Regular.ttf: "霞鹜文楷等宽" "Regular"
+fc-match 'sans-serif:lang=zh-cn' # 期望 霞鹜文楷
+fc-conflist | grep lxgw          # 确认配置已被读到
+```
+
+### 3. KDE Plasma 侧
+
+fontconfig 只管「请求一个族时怎么解析」，KDE 的字体值是直接写死在 `~/.config/kdeglobals` 里的，必须同时改，否则系统设置里仍显示旧字体：
+
+```ini
+[General]
+font=LXGW WenKai,10,400,50,0
+menuFont=LXGW WenKai,10,400,50,0
+toolBarFont=LXGW WenKai,10,400,50,0
+windowTitleFont=LXGW WenKai,11,400,50,0
+```
+
+字段依次是 `族,磅值,字重,??,??`（`400` 是 Regular；`50` 与末尾 `0` 是 KDE 的排版字段，照抄系统设置写出的值即可）。窗口标题比正文大 1pt。这项只对 KDE/Qt 应用生效，GTK 应用仍走 fontconfig；纯 Wayland 下的 xdg-desktop-portal 文件对话框跟随 GTK，需要时另配 `~/.config/gtk-3.0/settings.ini` 的 `gtk-font-name`。
+
+改 `kdeglobals` 后已打开的应用不会自动刷新，注销重登最稳妥；只改字体的话 `kbuildsycoca6` 加重启 Plasma 也行。
 
 ## 踩坑记录
 
