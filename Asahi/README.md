@@ -19,7 +19,7 @@ Gravity Linux 44 (KDE Plasma Desktop Edition) on an Apple Mac mini (M4, 2024) �
 
 ## 文件
 
-- `home/.fex-emu/Config.json` — FEX 用户级配置文件（对应 `~/.fex-emu/Config.json`，`Rootfs` → `/opt/uuyc/fex-rootfs`）
+- `home/.fex-emu/Config.json` — FEX 用户级配置文件样例（对应 `~/.fex-emu/Config.json`，`Rootfs` → `/opt/uuyc/fex-rootfs`；当前正式环境未启用该文件，见下）
 - `usr/lib/binfmt.d/FEX-x86_64.conf`、`usr/lib/binfmt.d/FEX-x86.conf` — FEX 的 binfmt_misc 注册配置（对应 `/usr/lib/binfmt.d/`）
 - `usr/lib/uuyc/uuyc-gui-session-start`、`usr/lib/uuyc/uuyc-gui-session-start.patch` — 打补丁后的启动脚本及补丁（对应 `/usr/lib/uuyc/uuyc-gui-session-start`）
 - `uuyc-x64-patches.md` — 三个 uuyc 二进制补丁的说明
@@ -33,7 +33,7 @@ Gravity Linux 44 (KDE Plasma Desktop Edition) on an Apple Mac mini (M4, 2024) �
 
 ### 1. FEX
 
-Gravity 自带 FEX（`fex-emu 2604-1.fc44.aarch64`、`fex-emu-thunks`、`fex-emu-rootfs-fedora-44`、`fex-guestos-mesa`）。x86_64 ELF 由 `/usr/lib/binfmt.d/FEX-x86_64.conf` → `/usr/bin/FEX` 的 binfmt_misc 处理器自动启动 FEX。默认 rootfs 是 `/usr/share/fex-emu/RootFS/default.erofs`。FEX 的原生用户级配置路径是 `~/.fex-emu/Config.json`（仓库里按该路径放了 `home/.fex-emu/Config.json`，`Rootfs` 指向 `/opt/uuyc/fex-rootfs`）；本次最终方案不启用这个全局文件，只给 UU 传 `FEX_ROOTFS`（见下）。
+Gravity 自带 FEX（`fex-emu 2604-1.fc44.aarch64`、`fex-emu-thunks`、`fex-emu-rootfs-fedora-44`、`fex-guestos-mesa`）。x86_64 ELF 由 `/usr/lib/binfmt.d/FEX-x86_64.conf` → `/usr/bin/FEX` 的 binfmt_misc 处理器自动启动 FEX。默认 rootfs 是 `/usr/share/fex-emu/RootFS/default.erofs`。FEX 的原生用户级配置路径是 `~/.fex-emu/Config.json`（仓库里按该路径放了 `home/.fex-emu/Config.json`，`Rootfs` 指向 `/opt/uuyc/fex-rootfs`）；本次最终方案不启用这个全局文件，只给 UU 传 `FEX_ROOTFS`（见下）。应用补丁示例：`cd / && sudo patch -p1 < Asahi/usr/lib/uuyc/uuyc-gui-session-start.patch`。
 
 ### 2. 独立的 x86_64 rootfs（不碰宿主机包）
 
@@ -47,7 +47,7 @@ sudo dnf -y --installroot=/opt/uuyc/fex-rootfs --use-host-config --forcearch=x86
 
 `webkit2gtk4.1` 的依赖（gtk3、mesa、fontconfig 等）全在 rootfs 里，宿主机一个 x86_64 rpm 都不装。验证：`rpm -qa | grep -E 'x86_64|i686|i386'` 必须为空（0）。
 
-rootfs 的选择不写全局配置：不用 `~/.fex-emu/Config.json`，也不用 `systemctl --user set-environment`。只由 `/usr/lib/uuyc/uuyc-gui-session-start` 的 `systemd-run --setenv=FEX_ROOTFS=/opt/uuyc/fex-rootfs` 传给 UU GUI 自己。
+rootfs 的选择不写全局配置：最终环境没有 `~/.fex-emu/Config.json`，也不用 `systemctl --user set-environment`。只由 `/usr/lib/uuyc/uuyc-gui-session-start` 的 `systemd-run --setenv=FEX_ROOTFS=/opt/uuyc/fex-rootfs` 传给 UU GUI 自己。
 
 ### 3. GUI 启动环境：uuyc-gui-session-start
 
