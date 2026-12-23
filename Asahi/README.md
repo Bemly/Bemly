@@ -26,6 +26,7 @@ Gravity Linux 44 (KDE Plasma Desktop Edition) on an Apple Mac mini (M4, 2024) �
 - `etc/NetworkManager/conf.d/99-connectivity-check.conf` — NetworkManager 联网自检配置（对应 `/etc/NetworkManager/conf.d/99-connectivity-check.conf`）
 - `etc/hostname` — 静态主机名（对应 `/etc/hostname`）
 - `etc/fonts/conf.d/65-lxgw-wenkai.conf` — 中文默认字体 fontconfig 配置：霞鹜文楷优先、苹方简兜底（对应 `/etc/fonts/conf.d/65-lxgw-wenkai.conf`，见「字体」一节）
+- `etc/flatpak/installations.d/external.conf` — 外置盘上的 Flatpak 安装位置注册（对应 `/etc/flatpak/installations.d/external.conf`，路径已脱敏为 `/run/media/<user>/<卷标>/`，见踩坑 6）
 - `home/.config/` — 桌面 `.config` 的脱敏镜像（KDE、GTK、fcitx5、autostart、plasma-workspace/env 等，已剔除浏览器/代理/密钥/运行时数据并按路径存放）
 - `home/.local/share/applications/dsh-next.desktop` — DSH NEXT 桌面启动项（对应 `~/.local/share/applications/dsh-next.desktop`）
 
@@ -71,7 +72,7 @@ UU 的 `uuyc_service` / `uuyc_server` / `uuyc` 做 IPC peer 校验时会拿 `/pr
 
 细节见 `uuyc-x64-patches.md`。
 
-### 5. 中文字体
+### 5. FEX rootfs 内的中文字体（宿主字体）
 
 FEX rootfs 里只有 Latin 的 Noto Sans / Cantarell，没有中文，Qt 会把中文全画成方框。把宿主机字体复制进 rootfs 的 `/usr/share/fonts/`：
 
@@ -232,6 +233,42 @@ windowTitleFont=LXGW WenKai,11,400,50,0
   完全退出并重新打开应用后生效。核对方法：看主进程与 Host 进程的 `/proc/<pid>/status` 中 `NoNewPrivs` 是否为 `0`；Chromium 的 zygote/renderer/GPU 子进程仍为 `1` 属正常。`sudo` 恢复可用；数据目录记录位于 `~/.config/DSH NEXT/home/desktop-next-last-home.json`，保持一致就不会再弹切换提示。
 - 临时绕过（不想改启动项时）：用 `systemd-run --user --pipe --wait sudo -S -p '' <命令>` 从无该标志的用户服务里提权，不必重启桌面。
 - 另一个小坑：`sudo` 在带 `NoNewPrivs=1` 的 shell 里失败时，容易误以为是密码错或容器限制，先看 `grep NoNewPrivs /proc/self/status` 再排查。
+
+### 6. 外置盘上的 Flatpak 安装位置：应用装了但开始菜单里没有
+
+- 现象：`flatpak install` 到非默认位置（外置盘）成功，`flatpak list` 能看到，但开始菜单和 KRunner 搜索里找不到；已有的默认位置应用正常。
+- 不是 Flatpak 没导出入口：`<安装根>/exports/share/applications/` 下确实有 `.desktop`，图标也在 `exports/share/icons/`。问题在 **KDE 现在跑的 `plasmashell` 进程环境里没有这个 `exports/share`**。
+  ```sh
+  tr '\0' '\n' < /proc/<plasmashell pid>/environ | grep '^XDG_DATA_DIRS='
+  # /home/<user>/.local/share/flatpak/exports/share:/var/lib/flatpak/exports/share:/usr/local/share:/usr/share
+  ```
+  缺少 `/run/media/<user>/<卷标>/Flatpak/exports/share`。
+- 根因：会话的 `XDG_DATA_DIRS` 由用户级 systemd 环境生成器 `/usr/lib/systemd/user-environment-generators/60-flatpak` 在**登录时**算好——它执行 `flatpak --print-updated-env`，把每个安装位置的 `exports/share` 拼进去；`/etc/profile.d/flatpak.sh` 里的 shell 版本同理。外置安装位置是本次登录**之后**才注册的（`/etc/flatpak/installations.d/external.conf`），所以当前会话的变量还是旧值。`systemctl --user set-environment` 也只影响之后启动的进程，不会回写已在运行的 `plasmashell`。
+  ```ini
+  # /etc/flatpak/installations.d/external.conf
+  [Installation "external"]
+  Path=/run/media/<user>/<卷标>/Flatpak
+  DisplayName=External Drive
+  StorageType=harddisk
+  ```
+- 修复（当前会话立刻生效）：把入口和图标链进 KDE 必然会扫描的用户级目录，重建菜单缓存。
+  ```sh
+  base=/run/media/<user>/<卷标>/Flatpak/exports/share
+  for f in "$base"/applications/*.desktop; do
+      ln -sf "$f" ~/.local/share/applications/
+  done
+  for f in "$base"/icons/hicolor/*/*/*; do        # 保持 hicolor 的 <尺寸>/<类别>/ 层级
+      rel=${f#"$base"/icons/hicolor/}
+      mkdir -p ~/.local/share/icons/hicolor/"$(dirname "$rel")"
+      ln -sf "$f" ~/.local/share/icons/hicolor/"$rel"
+  done
+  gtk-update-icon-cache -f -t ~/.local/share/icons/hicolor 2>/dev/null || true
+  kbuildsycoca6 --noincremental
+  kbuildsycoca6 --menutest | grep -E 'blender|krita|obs'   # 确认已进菜单
+  ```
+  本次三个入口：`org.blender.Blender.desktop`（图像处理）、`org.kde.krita.desktop`（图像处理）、`com.obsproject.Studio.desktop`（影音），共链了 17 个图标。菜单开着的话关掉重开一次。
+- 根治：注销重新登录，`60-flatpak` 会把外置 `exports/share` 写进新的 `XDG_DATA_DIRS`，届时没有这些用户级链接也能显示。核对：`systemd-run --user --pipe --wait /bin/sh -c 'echo $XDG_DATA_DIRS'` 或新终端里看变量，或用 `flatpak --print-updated-env`。
+- 注意：这些链接依赖外置盘已挂载，盘没挂时菜单里会出现失效条目，属预期；若常换盘，改成登录后自动重建的脚本更省心。
 
 ## 已知问题
 
